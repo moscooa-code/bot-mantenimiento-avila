@@ -67,11 +67,15 @@ async function mandarAvisos() {
       const params = [a.NOMBRE, a.QUE, a.CUANTO, a.PIDE, a.REF];
       // ORIGEN 'pago' = aviso al coordinador de que ya se pagó/aplicó (otra plantilla); lo demás = autorización pendiente (aviso_geo_autorizacion; la vieja aviso_autorizacion la rechazó Meta el 16-oct).
       const esPago = a.ORIGEN === 'pago';
-      const plantilla = esPago ? (process.env.AVISO_PAGO_PLANTILLA || 'aviso_pago_viaje') : (process.env.AVISO_PLANTILLA || 'aviso_geo_autorizacion');
+      // ORIGEN 'rumbo' = resumen diario del Rumbo a los socios (31-oct-2026); plantilla aviso_geo_rumbo: Hola {{1}}, tu rumbo de hoy en Geo: {{2}} / Compromisos: {{3}} / {{4}} / {{5}} / Entra a Geo para atenderlo.
+      const esRumbo = a.ORIGEN === 'rumbo';
+      const plantilla = esRumbo ? (process.env.AVISO_RUMBO_PLANTILLA || 'aviso_geo_rumbo') : esPago ? (process.env.AVISO_PAGO_PLANTILLA || 'aviso_pago_viaje') : (process.env.AVISO_PLANTILLA || 'aviso_geo_autorizacion');
       let ok = await wa.plantilla(a.TELEFONO, plantilla, process.env.AVISO_IDIOMA || 'es_MX', params);
       let error = ok ? null : wa.ultimoError();
       if (!ok) { // Respaldo: texto normal (solo llega si esa persona le escribió al bot en las últimas 24 h)
-        ok = await wa.texto(a.TELEFONO, esPago
+        ok = await wa.texto(a.TELEFONO, esRumbo
+          ? `Hola ${a.NOMBRE}, tu rumbo de hoy en Geo: ${a.QUE}. Compromisos: ${a.CUANTO}. ${a.PIDE} (${a.REF}). Ábrelo aquí: https://geo.transportesavila.mx/rumbo.php`
+          : esPago
           ? `Hola ${a.NOMBRE}, ${a.QUE}: ${a.CUANTO}. Lo registró ${a.PIDE} (${a.REF}).`
           : `Hola ${a.NOMBRE}, tienes por autorizar en Geo: ${a.QUE} por ${a.CUANTO}, lo pide ${a.PIDE} (${a.REF}). Ábrelo aquí: https://geo.transportesavila.mx/autorizaciones.php`);
       }
