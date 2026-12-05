@@ -69,11 +69,16 @@ async function mandarAvisos() {
       const esPago = a.ORIGEN === 'pago';
       // ORIGEN 'rumbo' = resumen diario del Rumbo a los socios (31-oct-2026); plantilla aviso_geo_rumbo: Hola {{1}}, tu rumbo de hoy en Geo: {{2}} / Compromisos: {{3}} / {{4}} / {{5}} / Entra a Geo para atenderlo.
       const esRumbo = a.ORIGEN === 'rumbo';
-      const plantilla = esRumbo ? (process.env.AVISO_RUMBO_PLANTILLA || 'aviso_geo_rumbo') : esPago ? (process.env.AVISO_PAGO_PLANTILLA || 'aviso_pago_viaje') : (process.env.AVISO_PLANTILLA || 'aviso_geo_autorizacion');
+      // ORIGEN 'falla' = reporte de falla para los responsables del taller (5-dic-2026); plantilla aviso_geo_falla:
+      // Hola {{1}}, aviso del taller en Geo: {{2}} / {{3}} / {{4}} / {{5}}. Entra a Geo para atenderlo.
+      const esFalla = a.ORIGEN === 'falla';
+      const plantilla = esFalla ? (process.env.AVISO_FALLA_PLANTILLA || 'aviso_geo_falla') : esRumbo ? (process.env.AVISO_RUMBO_PLANTILLA || 'aviso_geo_rumbo') : esPago ? (process.env.AVISO_PAGO_PLANTILLA || 'aviso_pago_viaje') : (process.env.AVISO_PLANTILLA || 'aviso_geo_autorizacion');
       let ok = await wa.plantilla(a.TELEFONO, plantilla, process.env.AVISO_IDIOMA || 'es_MX', params);
       let error = ok ? null : wa.ultimoError();
       if (!ok) { // Respaldo: texto normal (solo llega si esa persona le escribió al bot en las últimas 24 h)
-        ok = await wa.texto(a.TELEFONO, esRumbo
+        ok = await wa.texto(a.TELEFONO, esFalla
+          ? `Hola ${a.NOMBRE}, aviso del taller en Geo: ${a.QUE}. ${a.CUANTO}. ${a.PIDE} (${a.REF}). Ábrelo aquí: https://geo.transportesavila.mx/reportes_pendientes.php`
+          : esRumbo
           ? `Hola ${a.NOMBRE}, tu rumbo de hoy en Geo: ${a.QUE}. Compromisos: ${a.CUANTO}. ${a.PIDE} (${a.REF}). Ábrelo aquí: https://geo.transportesavila.mx/rumbo.php`
           : esPago
           ? `Hola ${a.NOMBRE}, ${a.QUE}: ${a.CUANTO}. Lo registró ${a.PIDE} (${a.REF}).`
